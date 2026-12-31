@@ -1,3 +1,5 @@
+<p align="right"><a href="README.es.md">Español</a></p>
+
 <div align="center">
 
 # Linksgood
@@ -31,6 +33,34 @@ The primary flow is intentionally low-friction:
 5. Review basic activity if you created the link with an owner key or while signed in.
 
 Accounts are optional. A signed-in account adds history, session visibility, account-based QR downloads, and account-based activity access for links created while logged in.
+
+## Create a link and check its destination
+
+### 1. Choose a short alias
+
+Select **Corto**, paste a public URL you control into **Link de destino**, then select **Preview**. Expand **Personalizar alias, título e imagen** and enter `prueba-local` under **Alias opcional**. I used `https://example.invalid/demo` with simulated DNS and preview HTML. That address is a test fixture. Use your own reachable page for a live preview.
+
+![Short link form with the sample alias, detected title and preview text](docs/alias.png)
+
+### 2. Check both ways to open the link
+
+Select **Generar link**. The creation request returned 201. In a 390 px viewport the result wrapped onto two lines. **Copiar** gives you the short link. **Ver QR** displays the code and **PNG** saves it. The port in this capture belonged to a temporary test server.
+
+![Mobile result showing the complete local link and the copy, activity, QR and PNG actions](docs/mobile-link.png)
+
+The 1024 × 1024 download decoded to `/q/s/prueba-local` on the local server. The copied link used `/s/prueba-local`. A HEAD request checked the destination without recording a visit. A GET on each route returned 302 with the same `Location`. The activity log distinguished one `link` visit and one `qr` visit. The test client did not follow either redirect.
+
+### 3. Handle an alias conflict
+
+Creating another link with that alias and a different destination returned 409 and displayed `Ese alias ya está en uso.` A new HEAD request confirmed that the first destination was intact. Choose a different alias to keep both links. A request for an alias that had never been created returned 404.
+
+![The second destination and the alias already in use message next to the submit button](docs/alias-conflict.png)
+
+The screenshots come from a guest session using the application server and an in-memory SQLite adapter for storage. The preview was simulated. Accounts and administration were outside this walkthrough.
+
+### 4. Verify persistence with PostgreSQL
+
+A separate API test started with an empty PostgreSQL 17.12 database. The original schema created six tables. After creating the link, the test stopped both processes and restarted the database. A fresh connection found the same row before the application started again. A duplicate alias triggered PostgreSQL `23505` and the API returned 409. A subsequent lookup still returned the original destination. This run also used simulated DNS and preview HTML for the test address.
 
 ## Product Principles
 
@@ -90,7 +120,7 @@ It does **not** use a redirect interstitial to collect viewport, screen size, ti
 ## Project Structure
 
 ```text
-links-work/
+linksgood/
 ├── frontend/
 │   ├── main.tsx       # React app
 │   └── styles.css     # Source styles
@@ -113,17 +143,17 @@ links-work/
 
 ## Environment
 
-Copy `.env.example` into a local, ignored environment file and fill in private values outside Git.
+Set the following variables in the process environment before starting Node.js. This checkout has no `.env.example` and `npm start` does not load an environment file on its own. Keep private values outside the repository.
 
-Required values:
+Connection settings
 
 | Variable | Purpose |
 | --- | --- |
-| `LINKS_PUBLIC_URL` | Public base URL used for generated links and QR URLs. |
+| `LINKS_PUBLIC_URL` | Base for generated links and QR codes. Defaults to loopback on the configured port. |
 | `LINKS_DATABASE_URL` | PostgreSQL connection string. |
-| `LINKS_APP_SECRET` | Long random secret for sessions, owner keys, and HMACs. |
+| `LINKS_APP_SECRET` | Random secret of at least 24 characters for sessions, owner keys and HMACs. |
 
-Optional values:
+Optional settings
 
 | Variable | Default | Purpose |
 | --- | ---: | --- |
@@ -136,13 +166,15 @@ Do not commit real database URLs, secrets, tokens, cookies, or production enviro
 
 ## Local Development
 
+Use Node.js 22 or newer and a dedicated PostgreSQL database. The server applies `sql/schema.sql` during startup. Use an isolated environment with inbound access restricted. The process listens on `0.0.0.0` even when the generated URLs use loopback.
+
 ```bash
-npm install
+npm ci
 npm run check
 npm start
 ```
 
-The app listens on `LINKS_PORT`, defaulting to `9827`.
+Open `http://127.0.0.1:9827/api/health` using the configured port. Look for `"ok":true`, then open `/` to create your first link.
 
 Useful scripts:
 
