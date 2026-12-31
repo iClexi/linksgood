@@ -89,4 +89,4 @@ El código usa PBKDF2 con sal para las contraseñas y HMAC para las claves de pr
 
 ## Licencia
 
-El autor considera el proyecto privado mientras no añada una licencia. Acorta solo enlaces que tengas autorización para compartir.
+El código se puede consultar en GitHub. Este repositorio no incluye una licencia de uso para el proyecto. Acorta solo enlaces que tengas autorización para compartir.

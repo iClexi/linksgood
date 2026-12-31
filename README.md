@@ -209,4 +209,4 @@ General runtime pattern:
 
 ## License
 
-Private project unless a license is added. Use the code responsibly and only shorten links you are allowed to share.
+The code is available to read on GitHub. The repository does not include a license for the project. Use the code responsibly and only shorten links you are allowed to share.
