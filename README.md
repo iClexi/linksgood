@@ -1,38 +1,8 @@
 <p align="right"><a href="README.es.md">Español</a></p>
 
-<div align="center">
-
 # Linksgood
 
-### Fast links, clean QR codes, optional accounts, and visible activity.
-
-![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?style=for-the-badge&logo=typescript&logoColor=white)
-![React](https://img.shields.io/badge/React-20232a?style=for-the-badge&logo=react&logoColor=61dafb)
-![Vite](https://img.shields.io/badge/Vite-646cff?style=for-the-badge&logo=vite&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-1f7a1f?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-30557c?style=for-the-badge&logo=postgresql&logoColor=white)
-![Anime.js](https://img.shields.io/badge/Anime.js-ea2b1f?style=for-the-badge&logo=javascript&logoColor=white)
-![QR](https://img.shields.io/badge/QR_Codes-111827?style=for-the-badge&logo=qrcode&logoColor=white)
-
-**Tags:** `link-shortener` · `qr-generator` · `typescript` · `react` · `postgresql` · `privacy-conscious` · `self-hosted`
-
-</div>
-
----
-
-## What It Is
-
-Linksgood is a small, production-oriented link studio. It creates short links, readable long links, QR codes, and activity pages without forcing visitors through ads or an account wall.
-
-The primary flow is intentionally low-friction:
-
-1. Paste a destination URL.
-2. Choose a short or long alias style.
-3. Optionally customize alias, social title, description, and preview image.
-4. Generate a clean link and QR code.
-5. Review basic activity if you created the link with an owner key or while signed in.
-
-Accounts are optional. A signed-in account adds history, session visibility, account-based QR downloads, and account-based activity access for links created while logged in.
+Linksgood shortens a URL, generates a QR code and tells you how each visit started. I tried both routes, then tried to reuse the same alias for another destination. In a separate test I restarted the database and checked which link was still there.
 
 ## Create a link and check its destination
 
@@ -62,109 +32,50 @@ The screenshots come from a guest session using the application server and an in
 
 A separate API test started with an empty PostgreSQL 17.12 database. The original schema created six tables. After creating the link, the test stopped both processes and restarted the database. A fresh connection found the same row before the application started again. A duplicate alias triggered PostgreSQL `23505` and the API returned 409. A subsequent lookup still returned the original destination. This run also used simulated DNS and preview HTML for the test address.
 
-## Product Principles
+To rule out a result held in the application’s memory, I queried the row through a new connection before starting the application again.
 
-- **Fast first:** creating a link should feel instant.
-- **No intrusive ads:** links redirect directly to the destination.
-- **No hidden tracking page:** there is no intermediate browser fingerprinting screen before redirect.
-- **Visible activity:** the creator can see server-side request activity for operational insight.
-- **Optional identity:** login/register improves history and management, but does not block the core tool.
-- **Secrets stay out of Git:** runtime secrets belong in environment files or a secret manager, never in this repository.
+| Stage | API response | PostgreSQL readback |
+| --- | --- | --- |
+| Create `prueba-local` | 201 | One active row with the original destination. |
+| Restart the database | Application still stopped | The same row with the same identifier and creation time. |
+| Try to reassign the alias | 409 | One row. The `UNIQUE (alias_path)` constraint rejected the change. |
 
 ## Features
 
-- Short links under `/s/<alias>`.
-- Long, readable paths under `/go/<path>`.
-- Custom aliases.
-- QR SVG and PNG generation.
-- Automatic preview metadata detection with anti-SSRF URL validation.
-- Editable Open Graph style title, description, and image.
-- Owner-key activity pages for newly generated links.
-- Account history for signed-in users.
-- Account-authenticated activity pages for older account links.
-- Account session list and session revocation.
-- Admin overview for links, visits, and users.
-- Direct redirects for link and QR opens.
-- Visit retention controlled by environment configuration.
-- Responsive interface for phone, tablet, and desktop.
-- Anime.js-enhanced load, hover, panel, and activity animations.
+- Create a short link under `/s/<alias>` or a readable path under `/go/<path>`. You can customize the alias, preview title, description and image.
+- Download the QR code as SVG or PNG. Both the link and the QR code redirect directly to the destination.
+- As a guest, keep the owner key private. It gives you access to the activity for the link.
+- An account gives you history, QR downloads and activity for links created while signed in. You can also revoke sessions. Only authorized users can access the admin dashboard.
 
-## Privacy Model
+## Privacy
 
-Linksgood records basic request metadata when a link or QR is opened. This is used for creator-visible activity, abuse diagnosis, and operational visibility.
+Each visit may record the time, source (`link` or `qr`), IP received by the proxy, user agent, referrer, language and basic delivery information. The server records this activity. Redirection skips any intermediate screen that would query the visitor’s screen dimensions, time zone or sensors.
 
-Typical visit records may include:
+## Technology and files
 
-- visited time,
-- source (`link` or `qr`),
-- public IP received by the proxy,
-- user-agent,
-- referrer,
-- accepted language,
-- minimal server/proxy delivery metadata.
-
-It does **not** use a redirect interstitial to collect viewport, screen size, timezone, battery, sensors, or browser fingerprint data before sending the visitor to the destination.
-
-## Tech Stack
-
-| Layer | Stack |
+| Component | Where to look |
 | --- | --- |
-| Frontend | React, TypeScript, Vite |
-| Motion | Anime.js, Anime.js SplitText, CSS transitions |
-| Icons | Lucide React |
-| Backend | Node.js HTTP server, TypeScript |
-| Database | PostgreSQL via `pg` |
-| QR | `qrcode` |
-| Build | Vite frontend build + TypeScript backend build |
-
-## Project Structure
-
-```text
-linksgood/
-├── frontend/
-│   ├── main.tsx       # React app
-│   └── styles.css     # Source styles
-├── public/
-│   ├── app.js         # Built frontend bundle
-│   ├── styles.css     # Built CSS
-│   ├── account.js     # Account dashboard behavior
-│   ├── admin.js       # Admin dashboard behavior
-│   ├── stats.js       # Activity dashboard behavior
-│   └── anime.esm.min.js
-├── sql/
-│   └── schema.sql
-├── deploy/
-│   ├── links.service
-│   └── 007-links.conf
-├── server.ts          # Backend source
-├── dist/server.js     # Compiled backend
-└── README.md
-```
+| Responsive interface with React, TypeScript, Vite, Lucide React and Anime.js | [Application](frontend/main.tsx) and [styles](frontend/styles.css) |
+| Built assets and account, administration and activity panels | [Public directory](public/) |
+| Node.js HTTP server and QR generation with `qrcode` | [Source](server.ts) and local build output `dist/server.js` |
+| PostgreSQL via `pg` | [Database schema](sql/schema.sql) |
+| Service and reverse proxy | [systemd template](deploy/links.service) and [proxy configuration](deploy/007-links.conf) |
 
 ## Environment
 
-Set the following variables in the process environment before starting Node.js. This checkout has no `.env.example` and `npm start` does not load an environment file on its own. Keep private values outside the repository.
+Set the variables in the process environment before starting Node.js. This checkout has no `.env.example` file. `npm start` does not load an environment file on its own. Keep private URLs, secrets, cookies and tokens out of Git.
 
-Connection settings
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `LINKS_DATABASE_URL` | PostgreSQL connection string | Required |
+| `LINKS_APP_SECRET` | Random secret of at least 24 characters for sessions, owner keys and HMACs | Required |
+| `LINKS_PUBLIC_URL` | Base URL for generated links and QR codes | Loopback on the configured port |
+| `LINKS_PORT` | HTTP port | `9827` |
+| `LINKS_SESSION_TTL_SECONDS` | Session lifetime | `2592000` |
+| `LINKS_PASSWORD_ITERATIONS` | PBKDF2 iterations | `210000` |
+| `LINKS_RETENTION_DAYS` | Days to retain visit records | `15` |
 
-| Variable | Purpose |
-| --- | --- |
-| `LINKS_PUBLIC_URL` | Base for generated links and QR codes. Defaults to loopback on the configured port. |
-| `LINKS_DATABASE_URL` | PostgreSQL connection string. |
-| `LINKS_APP_SECRET` | Random secret of at least 24 characters for sessions, owner keys and HMACs. |
-
-Optional settings
-
-| Variable | Default | Purpose |
-| --- | ---: | --- |
-| `LINKS_PORT` | `9827` | HTTP listen port. |
-| `LINKS_SESSION_TTL_SECONDS` | `2592000` | Account session lifetime. |
-| `LINKS_PASSWORD_ITERATIONS` | `210000` | PBKDF2 password hashing work factor. |
-| `LINKS_RETENTION_DAYS` | `15` | Visit activity retention window. |
-
-Do not commit real database URLs, secrets, tokens, cookies, or production environment files.
-
-## Local Development
+## Local development
 
 Use Node.js 22 or newer and a dedicated PostgreSQL database. The server applies `sql/schema.sql` during startup. Use an isolated environment with inbound access restricted. The process listens on `0.0.0.0` even when the generated URLs use loopback.
 
@@ -174,38 +85,13 @@ npm run check
 npm start
 ```
 
-Open `http://127.0.0.1:9827/api/health` using the configured port. Look for `"ok":true`, then open `/` to create your first link.
+Open `http://127.0.0.1:9827/api/health` using the configured port. Look for `"ok":true`, then open `/` to create your first link. `npm run check` checks syntax, runs `npm run typecheck` and calls `npm run build` to compile the server and interface.
 
-Useful scripts:
+## Deployment and controls
 
-```bash
-npm run build          # Build backend and frontend
-npm run typecheck      # Typecheck frontend and backend
-npm run check          # JS syntax checks + typecheck + production build
-npm start              # Run dist/server.js
-```
+Adapt the systemd and reverse proxy templates to your server. After building, transfer the source, `public/` assets, server in `dist/`, schema in `sql/` and adapted templates. Supply the protected environment, restart the `links` service and check `/api/health`.
 
-## Deployment Notes
-
-This project is designed for a plain systemd deployment behind a reverse proxy. The included deployment files are templates and should be adapted to the target host.
-
-General runtime pattern:
-
-1. Build the app.
-2. Sync source, `public/`, `dist/`, `sql/`, and deploy templates to the server.
-3. Provide the real environment through a protected environment file.
-4. Restart the `links` service.
-5. Verify `/api/health`.
-
-## Security Notes
-
-- Passwords are salted and hashed with PBKDF2.
-- Session tokens are stored as HMAC hashes.
-- Owner keys are stored as HMAC hashes.
-- URL preview fetching rejects private, loopback, link-local, multicast, and unsafe hosts.
-- HTTP responses for APIs use `cache-control: no-store`.
-- Admin pages require an authenticated admin session.
-- QR and redirect visits are recorded directly server-side.
+The code uses salted PBKDF2 for passwords and HMAC for owner keys and sessions. It validates preview destinations, restricts the admin dashboard and sends `Cache-Control: no-store` on API responses. The link test used a local environment and sample data. Accounts and external deployment were outside the test.
 
 ## License
 

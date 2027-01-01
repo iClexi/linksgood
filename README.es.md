@@ -2,7 +2,7 @@
 
 # Linksgood
 
-Acorta una URL, genera su código QR y consulta la actividad de cada ruta. Puedes crear enlaces sin cuenta. Una sesión iniciada añade historial, gestión de sesiones y acceso a la actividad de los enlaces creados con esa cuenta.
+Con Linksgood puedes acortar una URL, generar un código QR y ver por qué vía se abrió el enlace. Probé las dos rutas y luego intenté volver a usar el mismo alias con otro destino. La prueba final consistió en reiniciar la base de datos y verificar qué enlace seguía guardado.
 
 ## Crear un enlace y comprobar su destino
 
@@ -32,28 +32,34 @@ Las capturas corresponden a una sesión sin cuenta con el servidor de la aplicac
 
 Una segunda prueba de la API partió de una base vacía en PostgreSQL 17.12. El esquema original creó seis tablas. Tras crear el enlace, la prueba detuvo ambos procesos y reinició el motor. Una conexión nueva encontró la misma fila antes de volver a abrir la aplicación. El alias repetido generó el error `23505` de PostgreSQL y la API respondió con 409. Una consulta posterior devolvió el destino original. Esta prueba también simuló el DNS y el HTML de la dirección de ejemplo.
 
-## Diseño y funciones
+Para descartar que el resultado viniera de la memoria del proceso, consulté la fila desde una conexión nueva antes de volver a abrir la aplicación.
 
-- Rutas cortas `/s/<alias>` y rutas legibles `/go/<path>` con alias personalizados.
-- Generación de QR en SVG y PNG. Título, descripción e imagen de vista previa editables.
-- Redirección directa, sin anuncios intermedios. El creador puede consultar la actividad con la clave de propietario o la sesión correspondiente.
-- Historial, lista de sesiones, revocación y panel de administración para usuarios autorizados.
-- Interfaz adaptable a teléfono, tableta y escritorio. Anime.js anima la carga, los paneles y las transiciones.
+| Momento | Respuesta de la API | Lectura de PostgreSQL |
+| --- | --- | --- |
+| Alta de `prueba-local` | 201 | Una fila activa con el destino original. |
+| Tras reiniciar la base de datos | Aplicación aún detenida | La misma fila, con el mismo identificador y la misma fecha. |
+| Intento de reasignar el alias | 409 | Una fila. La restricción `UNIQUE (alias_path)` rechazó el cambio. |
+
+## Funciones
+
+- Crea un enlace corto bajo `/s/<alias>` o una ruta legible bajo `/go/<path>`. Puedes personalizar el alias, el título, la descripción y la imagen de la vista previa.
+- Descarga el QR en SVG o PNG. El enlace y el QR redirigen directamente al destino.
+- Si usas la aplicación como invitado, conserva en privado la clave de propietario que permite consultar la actividad.
+- Una cuenta permite ver el historial de los enlaces creados con ella, descargar sus QR, consultar la actividad y revocar sesiones. El panel de administración está reservado a usuarios autorizados.
 
 ## Privacidad
 
-Cada apertura puede registrar la hora, el origen (`link` o `qr`), la dirección IP que recibe el proxy, el agente de usuario, la página de origen, el idioma y datos básicos de entrega. La actividad permite al creador comprobar el uso y diagnosticar abusos. La redirección directa prescinde de una pantalla intermedia para recoger información de la pantalla, la zona horaria o los sensores. Mantén privadas las claves de propietario.
+Cada apertura puede registrar la hora, el origen (`link` o `qr`), la IP recibida por el proxy, el agente de usuario, la página de referencia, el idioma y datos básicos de entrega. El registro de actividad se realiza en el servidor. La redirección prescinde de una pantalla intermedia que consulte el tamaño de pantalla, la zona horaria o los sensores del visitante.
 
-## Tecnología y estructura
+## Tecnología y archivos
 
-| Componente | Tecnología y archivos |
+| Componente | Dónde revisarlo |
 | --- | --- |
-| Interfaz | React, TypeScript, Vite, Lucide React y Anime.js en `frontend/` |
-| Recursos compilados y paneles | `public/` |
-| Servidor | HTTP de Node.js y TypeScript en `server.ts`, compilado en `dist/server.js` |
-| Base de datos | PostgreSQL con `pg` y `sql/schema.sql` |
-| Códigos QR | `qrcode` |
-| Plantillas de despliegue | `deploy/links.service` y `deploy/007-links.conf` |
+| Interfaz adaptable con React, TypeScript, Vite, Lucide React y Anime.js | [Aplicación](frontend/main.tsx) y [estilos](frontend/styles.css) |
+| Recursos compilados y paneles de cuenta, administración y actividad | [Directorio público](public/) |
+| Servidor HTTP de Node.js y generación de QR con `qrcode` | [Fuente](server.ts) y salida local de compilación `dist/server.js` |
+| PostgreSQL con `pg` | [Esquema de la base de datos](sql/schema.sql) |
+| Servicio y proxy inverso | [Plantilla de systemd](deploy/links.service) y [configuración del proxy](deploy/007-links.conf) |
 
 ## Entorno
 
@@ -83,9 +89,9 @@ Abre `http://127.0.0.1:9827/api/health` con el puerto configurado. Comprueba que
 
 ## Despliegue y controles
 
-Las plantillas de systemd y del proxy inverso requieren adaptación al servidor. Después de compilar, el despliegue necesita el código, los recursos de `public/`, el servidor de `dist/`, el esquema de `sql/` y las plantillas adaptadas. Proporciona el entorno protegido, reinicia el servicio `links` y comprueba `/api/health`.
+Adapta las plantillas de systemd y del proxy inverso al servidor. Después de compilar, transfiere el código, los recursos de `public/`, el servidor de `dist/`, el esquema de `sql/` y las plantillas adaptadas. Proporciona el entorno protegido, reinicia el servicio `links` y comprueba `/api/health`.
 
-El código usa PBKDF2 con sal para las contraseñas y HMAC para las claves de propietario y las sesiones. Valida los destinos de la vista previa, restringe el panel administrativo y envía `Cache-Control: no-store` en la API. El registro de visitas se realiza en el servidor.
+El código usa PBKDF2 con sal para las contraseñas y HMAC para las claves de propietario y las sesiones. Valida los destinos de la vista previa, restringe el panel administrativo y envía `Cache-Control: no-store` en la API. La prueba de los enlaces usó un entorno local con datos de ejemplo. No se evaluaron las cuentas ni el despliegue externo.
 
 ## Licencia
 
