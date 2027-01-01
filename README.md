@@ -4,6 +4,14 @@
 
 Linksgood shortens a URL, generates a QR code and tells you how each visit started. I tried both routes, then tried to reuse the same alias for another destination. In a separate test I restarted the database and checked which link was still there.
 
+## Product Principles
+
+- **Fast first:** creating a link should feel instant.
+- **No intrusive ads:** links redirect directly to the destination.
+- **No hidden tracking page:** there is no intermediate browser fingerprinting screen before redirect.
+- **Visible activity:** the creator can see server-side request activity for operational insight.
+- **Optional identity:** login/register improves history and management, but does not block the core tool.
+
 ## Create a link and check its destination
 
 ### 1. Choose a short alias
@@ -42,14 +50,37 @@ To rule out a result held in the application’s memory, I queried the row throu
 
 ## Features
 
-- Create a short link under `/s/<alias>` or a readable path under `/go/<path>`. You can customize the alias, preview title, description and image.
-- Download the QR code as SVG or PNG. Both the link and the QR code redirect directly to the destination.
+- Short links under `/s/<alias>`.
+- Long, readable paths under `/go/<path>`.
+- Custom aliases.
+- QR SVG and PNG generation.
+- Automatic preview metadata detection with anti-SSRF URL validation.
+- Editable Open Graph style title, description, and image.
+
 - As a guest, keep the owner key private. It gives you access to the activity for the link.
-- An account gives you history, QR downloads and activity for links created while signed in. You can also revoke sessions. Only authorized users can access the admin dashboard.
+
+- Account history for signed-in users.
+- Account-authenticated activity pages for older account links.
+- Account session list and session revocation.
+- Admin overview for links, visits, and users.
+- Direct redirects for link and QR opens.
+- Visit retention controlled by environment configuration.
+- Responsive interface for phone, tablet, and desktop.
+- Anime.js-enhanced load, hover, panel, and activity animations.
 
 ## Privacy
 
-Each visit may record the time, source (`link` or `qr`), IP received by the proxy, user agent, referrer, language and basic delivery information. The server records this activity. Redirection skips any intermediate screen that would query the visitor’s screen dimensions, time zone or sensors.
+The server records visit activity. Redirection skips any intermediate screen that would query the visitor’s screen dimensions, time zone or sensors.
+
+### Fields a visit can contain
+
+- Visited time.
+- Source (`link` or `qr`).
+- Public IP received by the proxy.
+- User-agent.
+- Referrer.
+- Accepted language.
+- Minimal server/proxy delivery metadata.
 
 ## Technology and files
 
@@ -60,6 +91,30 @@ Each visit may record the time, source (`link` or `qr`), IP received by the prox
 | Node.js HTTP server and QR generation with `qrcode` | [Source](server.ts) and local build output `dist/server.js` |
 | PostgreSQL via `pg` | [Database schema](sql/schema.sql) |
 | Service and reverse proxy | [systemd template](deploy/links.service) and [proxy configuration](deploy/007-links.conf) |
+
+## Project Structure
+
+```text
+linksgood/
+├── frontend/
+│   ├── main.tsx       # React app
+│   └── styles.css     # Source styles
+├── public/
+│   ├── app.js         # Built frontend bundle
+│   ├── styles.css     # Built CSS
+│   ├── account.js     # Account dashboard behavior
+│   ├── admin.js       # Admin dashboard behavior
+│   ├── stats.js       # Activity dashboard behavior
+│   └── anime.esm.min.js
+├── sql/
+│   └── schema.sql
+├── deploy/
+│   ├── links.service
+│   └── 007-links.conf
+├── server.ts          # Backend source
+├── dist/server.js     # Compiled backend
+└── README.md
+```
 
 ## Environment
 
@@ -87,9 +142,26 @@ npm start
 
 Open `http://127.0.0.1:9827/api/health` using the configured port. Look for `"ok":true`, then open `/` to create your first link. `npm run check` checks syntax, runs `npm run typecheck` and calls `npm run build` to compile the server and interface.
 
+### Project commands
+
+```bash
+npm run build          # Build backend and frontend
+npm run typecheck      # Typecheck frontend and backend
+npm run check          # JS syntax checks + typecheck + production build
+npm start              # Run dist/server.js
+```
+
 ## Deployment and controls
 
-Adapt the systemd and reverse proxy templates to your server. After building, transfer the source, `public/` assets, server in `dist/`, schema in `sql/` and adapted templates. Supply the protected environment, restart the `links` service and check `/api/health`.
+This project is designed for a plain systemd deployment behind a reverse proxy. The included deployment files are templates and should be adapted to the target host.
+
+1. Build the app.
+2. Sync source, `public/`, `dist/`, `sql/`, and deploy templates to the server.
+3. Provide the real environment through a protected environment file.
+4. Restart the `links` service.
+5. Verify `/api/health`.
+
+## Security Notes
 
 The code uses salted PBKDF2 for passwords and HMAC for owner keys and sessions. It validates preview destinations, restricts the admin dashboard and sends `Cache-Control: no-store` on API responses. The link test used a local environment and sample data. Accounts and external deployment were outside the test.
 

@@ -4,6 +4,14 @@
 
 Con Linksgood puedes acortar una URL, generar un código QR y ver por qué vía se abrió el enlace. Probé las dos rutas y luego intenté volver a usar el mismo alias con otro destino. La prueba final consistió en reiniciar la base de datos y verificar qué enlace seguía guardado.
 
+## Principios del producto
+
+- **Rapidez.** Crear un enlace debe requerir pocos pasos.
+- **Sin anuncios intermedios.** El enlace redirige al destino.
+- **Sin página de rastreo previa.** La redirección no muestra una pantalla intermedia para identificar el navegador.
+- **Actividad visible.** Quien creó el enlace puede revisar las solicitudes registradas en el servidor.
+- **Cuenta opcional.** El acceso añade historial y gestión. El flujo principal está disponible para invitados.
+
 ## Crear un enlace y comprobar su destino
 
 ### 1. Elegir un alias corto
@@ -42,14 +50,37 @@ Para descartar que el resultado viniera de la memoria del proceso, consulté la 
 
 ## Funciones
 
-- Crea un enlace corto bajo `/s/<alias>` o una ruta legible bajo `/go/<path>`. Puedes personalizar el alias, el título, la descripción y la imagen de la vista previa.
-- Descarga el QR en SVG o PNG. El enlace y el QR redirigen directamente al destino.
+- Enlaces cortos en `/s/<alias>`.
+- Rutas largas legibles en `/go/<path>`.
+- Alias personalizados.
+- Generación de códigos QR en SVG y PNG.
+- Lectura de metadatos con validación de las URL de vista previa.
+- Título, descripción e imagen de vista previa editables.
+
 - Si usas la aplicación como invitado, conserva en privado la clave de propietario que permite consultar la actividad.
-- Una cuenta permite ver el historial de los enlaces creados con ella, descargar sus QR, consultar la actividad y revocar sesiones. El panel de administración está reservado a usuarios autorizados.
+
+- Historial para usuarios que han iniciado sesión.
+- Acceso a la actividad de enlaces asociados a la cuenta.
+- Lista de sesiones y posibilidad de revocarlas.
+- Panel de administración de enlaces, visitas y usuarios.
+- Redirección directa para enlaces y códigos QR.
+- Retención de visitas configurada mediante el entorno.
+- Interfaz adaptable a móviles, tabletas y escritorio.
+- Animaciones con Anime.js en la carga, los controles y los paneles de actividad.
 
 ## Privacidad
 
-Cada apertura puede registrar la hora, el origen (`link` o `qr`), la IP recibida por el proxy, el agente de usuario, la página de referencia, el idioma y datos básicos de entrega. El registro de actividad se realiza en el servidor. La redirección prescinde de una pantalla intermedia que consulte el tamaño de pantalla, la zona horaria o los sensores del visitante.
+El registro de actividad se realiza en el servidor. La redirección prescinde de una pantalla intermedia que consulte el tamaño de pantalla, la zona horaria o los sensores del visitante.
+
+### Datos que puede incluir cada visita
+
+- Hora de la visita.
+- Origen de la apertura, `link` o `qr`.
+- IP pública recibida por el proxy.
+- Agente de usuario.
+- Referente de la solicitud.
+- Idioma aceptado.
+- Metadatos básicos de entrega del servidor y del proxy.
 
 ## Tecnología y archivos
 
@@ -60,6 +91,30 @@ Cada apertura puede registrar la hora, el origen (`link` o `qr`), la IP recibida
 | Servidor HTTP de Node.js y generación de QR con `qrcode` | [Fuente](server.ts) y salida local de compilación `dist/server.js` |
 | PostgreSQL con `pg` | [Esquema de la base de datos](sql/schema.sql) |
 | Servicio y proxy inverso | [Plantilla de systemd](deploy/links.service) y [configuración del proxy](deploy/007-links.conf) |
+
+## Estructura del proyecto
+
+```text
+linksgood/
+├── frontend/
+│   ├── main.tsx       # Aplicación React
+│   └── styles.css     # Estilos de origen
+├── public/
+│   ├── app.js         # Interfaz compilada
+│   ├── styles.css     # CSS compilado
+│   ├── account.js     # Panel de cuenta
+│   ├── admin.js       # Panel de administración
+│   ├── stats.js       # Panel de actividad
+│   └── anime.esm.min.js
+├── sql/
+│   └── schema.sql
+├── deploy/
+│   ├── links.service
+│   └── 007-links.conf
+├── server.ts          # Fuente del servidor
+├── dist/server.js     # Servidor compilado
+└── README.md
+```
 
 ## Entorno
 
@@ -87,9 +142,26 @@ npm start
 
 Abre `http://127.0.0.1:9827/api/health` con el puerto configurado. Comprueba que aparezca `"ok":true` y entra en `/` para crear el primer enlace. `npm run check` comprueba la sintaxis, ejecuta `npm run typecheck` y llama a `npm run build` para compilar el servidor y la interfaz.
 
+### Comandos del proyecto
+
+```bash
+npm run build
+npm run typecheck
+npm run check
+npm start
+```
+
 ## Despliegue y controles
 
-Adapta las plantillas de systemd y del proxy inverso al servidor. Después de compilar, transfiere el código, los recursos de `public/`, el servidor de `dist/`, el esquema de `sql/` y las plantillas adaptadas. Proporciona el entorno protegido, reinicia el servicio `links` y comprueba `/api/health`.
+El proyecto incluye plantillas de systemd y de proxy inverso que deben adaptarse al servidor de destino.
+
+1. Compilar la aplicación.
+2. Transferir las fuentes, los recursos de `public/`, el servidor en `dist/`, el esquema de `sql/` y las plantillas adaptadas.
+3. Proporcionar las variables de entorno en un archivo protegido.
+4. Reiniciar el servicio `links`.
+5. Comprobar la respuesta de `/api/health`.
+
+## Notas de seguridad
 
 El código usa PBKDF2 con sal para las contraseñas y HMAC para las claves de propietario y las sesiones. Valida los destinos de la vista previa, restringe el panel administrativo y envía `Cache-Control: no-store` en la API. La prueba de los enlaces usó un entorno local con datos de ejemplo. No se evaluaron las cuentas ni el despliegue externo.
 
